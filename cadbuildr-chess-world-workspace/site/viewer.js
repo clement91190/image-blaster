@@ -183,23 +183,67 @@ async function loadIfPresent(url, onLoad) {
   }
 }
 
+const piecePlacements = [
+  ['rook', -42, -42], ['knight', -30, -42], ['bishop', -18, -42], ['queen', -6, -42], ['king', 6, -42], ['bishop', 18, -42], ['knight', 30, -42], ['rook', 42, -42],
+  ['pawn', -42, -30], ['pawn', -30, -30], ['pawn', -18, -30], ['pawn', -6, -30], ['pawn', 6, -30], ['pawn', 18, -30], ['pawn', 30, -30], ['pawn', 42, -30],
+]
+
+function prepareLoadedScene(object) {
+  object.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true
+      o.receiveShadow = true
+    }
+  })
+  return object
+}
+
+async function loadGlb(loader, url) {
+  return new Promise((resolve, reject) => {
+    loader.load(url, (gltf) => resolve(prepareLoadedScene(gltf.scene)), undefined, reject)
+  })
+}
+
 async function loadCadGlbs() {
   const loader = new GLTFLoader()
   let loaded = 0
+
+  const worldLoaded = await loadIfPresent('./assets/world/forest-world.glb', async (url) => {
+    scene.add(await loadGlb(loader, url))
+    loaded++
+  })
+  if (!worldLoaded) addProceduralForest()
+
   for (const asset of ['table.glb', 'chair.glb', 'board.glb']) {
-    const ok = await loadIfPresent('./assets/chess/' + asset, (url) => new Promise((resolve, reject) => {
-      loader.load(url, (gltf) => { gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } }); scene.add(gltf.scene); loaded++; resolve() }, undefined, reject)
-    }))
-    if (!ok) continue
+    await loadIfPresent('./assets/chess/' + asset, async (url) => {
+      scene.add(await loadGlb(loader, url))
+      loaded++
+    })
   }
+
+  for (const side of ['white', 'black']) {
+    const sign = side === 'white' ? 1 : -1
+    for (const [piece, x, z] of piecePlacements) {
+      await loadIfPresent(`./assets/chess/pieces/${side}-${piece}.glb`, async (url) => {
+        const object = await loadGlb(loader, url)
+        object.position.set(x, 55, z * sign)
+        scene.add(object)
+        loaded++
+      })
+    }
+  }
+
   return loaded
 }
 
 async function boot() {
-  addProceduralForest()
   const glbs = await loadCadGlbs()
-  if (!glbs) addPlaceholderChessScene()
-  status.textContent = glbs ? 'CADBuildr GLBs loaded' : 'placeholder CAD scene; awaiting Prototype GLB exports'
+  if (glbs < 36) {
+    addPlaceholderChessScene()
+    status.textContent = `partial GLB set loaded (${glbs}/36); procedural fallback added`
+  } else {
+    status.textContent = 'generated CADBuildr chess/table/chair GLBs + forest world loaded'
+  }
 }
 
 window.addEventListener('resize', () => {

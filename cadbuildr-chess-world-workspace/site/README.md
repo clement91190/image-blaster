@@ -12,8 +12,14 @@ Then open http://127.0.0.1:4173.
 
 ## Asset layout
 
-- `assets/world/`: World Labs/image-blaster world files copied from `../../worlds/forest-chess-world/output/world/`.
-- `assets/chess/table.glb`, `chair.glb`, `board.glb`: CADBuildr exports.
-- `assets/chess/pieces/*.glb`: CADBuildr chess piece exports.
+- `assets/world/forest-world.glb`: web-hostable forest world asset for the scene.
+- `assets/chess/table.glb`, `chair.glb`, `board.glb`: generated CAD-style scene assets.
+- `assets/chess/pieces/*.glb`: generated chess pieces based on the CADBuildr chess library profiles.
 
-The checked-in page has procedural placeholders, so it is viewable before Prototype exports GLBs. When GLBs are present, `viewer.js` loads them automatically.
+## Regenerate assets
+
+```sh
+node ../scripts/generate-assets.mjs
+```
+
+The generator is checked in so the page is not a screenshot-only mock: it creates the GLB assets loaded by `viewer.js`.
