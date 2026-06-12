@@ -5,25 +5,29 @@ import { GLTFLoader } from 'https://esm.sh/three@0.180.0/examples/jsm/loaders/GL
 const root = document.getElementById('app')
 const status = document.getElementById('asset-status')
 const scene = new THREE.Scene()
-scene.background = new THREE.Color(0x08120c)
-scene.fog = new THREE.FogExp2(0x0d1d11, 0.018)
+scene.background = new THREE.Color(0x17351f)
+scene.fog = new THREE.FogExp2(0x2f5f38, 0.006)
 
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000)
-camera.position.set(105, 86, 140)
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 1000)
+camera.position.set(88, 78, 112)
 
 const renderer = new THREE.WebGLRenderer({ antialias: true })
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
 renderer.setSize(window.innerWidth, window.innerHeight)
 renderer.shadowMap.enabled = true
+renderer.outputColorSpace = THREE.SRGBColorSpace
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.35
 root.appendChild(renderer.domElement)
 
 const controls = new OrbitControls(camera, renderer.domElement)
-controls.target.set(0, 30, 0)
+controls.target.set(0, 50, 0)
 controls.enableDamping = true
 
-scene.add(new THREE.HemisphereLight(0xddeecf, 0x21351f, 1.4))
-const sun = new THREE.DirectionalLight(0xfff2c7, 2.8)
-sun.position.set(90, 140, 70)
+scene.add(new THREE.AmbientLight(0xffffff, 1.1))
+scene.add(new THREE.HemisphereLight(0xf8ffd8, 0x4b301d, 2.6))
+const sun = new THREE.DirectionalLight(0xfff0b5, 4.8)
+sun.position.set(80, 130, 90)
 sun.castShadow = true
 sun.shadow.mapSize.set(2048, 2048)
 scene.add(sun)
@@ -36,8 +40,32 @@ ground.rotation.x = -Math.PI / 2
 ground.receiveShadow = true
 scene.add(ground)
 
-function mat(color, roughness = 0.8) {
-  return new THREE.MeshStandardMaterial({ color, roughness })
+function mat(color, roughness = 0.8, metalness = 0) {
+  return new THREE.MeshStandardMaterial({ color, roughness, metalness })
+}
+
+function label(text, pos) {
+  const spriteCanvas = document.createElement('canvas')
+  spriteCanvas.width = 512
+  spriteCanvas.height = 128
+  const ctx = spriteCanvas.getContext('2d')
+  ctx.fillStyle = 'rgba(6, 18, 9, 0.82)'
+  ctx.roundRect(8, 8, 496, 112, 28)
+  ctx.fill()
+  ctx.strokeStyle = '#f8e8a0'
+  ctx.lineWidth = 5
+  ctx.stroke()
+  ctx.fillStyle = '#fff7ce'
+  ctx.font = 'bold 44px system-ui, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text, 256, 66)
+  const texture = new THREE.CanvasTexture(spriteCanvas)
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }))
+  sprite.position.set(...pos)
+  sprite.scale.set(44, 11, 1)
+  scene.add(sprite)
+  return sprite
 }
 
 function box(name, size, pos, material) {
@@ -61,47 +89,87 @@ function cyl(name, radius, height, pos, material) {
 }
 
 function addProceduralForest() {
-  const trunk = mat(0x5a351d)
-  const leaves = mat(0x244f2c)
-  for (let i = 0; i < 90; i++) {
-    const angle = Math.random() * Math.PI * 2
-    const radius = 80 + Math.random() * 135
+  const trunk = mat(0x6d3f21, 0.72)
+  const leafPalette = [0x2f7f3b, 0x3d9a45, 0x1f6f34, 0x7aa23f]
+  for (let i = 0; i < 120; i++) {
+    const angle = (i / 120) * Math.PI * 2 + (i % 7) * 0.07
+    const radius = 95 + (i % 37) * 3.6
     const x = Math.cos(angle) * radius
     const z = Math.sin(angle) * radius
-    const h = 16 + Math.random() * 20
-    cyl('tree-trunk', 1.4, h, [x, h / 2, z], trunk)
-    const crown = new THREE.Mesh(new THREE.ConeGeometry(7 + Math.random() * 5, 22 + Math.random() * 18, 8), leaves)
-    crown.position.set(x, h + 10, z)
+    const h = 18 + (i % 9) * 2.2
+    cyl('forest-tree-trunk', 1.5, h, [x, h / 2, z], trunk)
+    const leaves = mat(leafPalette[i % leafPalette.length], 0.86)
+    const crown = new THREE.Mesh(new THREE.ConeGeometry(8 + (i % 4), 24 + (i % 6) * 3, 9), leaves)
+    crown.position.set(x, h + 11, z)
     crown.castShadow = true
+    crown.receiveShadow = true
     scene.add(crown)
   }
 }
 
+function addPiece(name, x, z, material, height, accent = false) {
+  const group = new THREE.Group()
+  group.name = name
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 4.4, 2.0, 32), material)
+  base.position.y = 0
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.0, height, 32), material)
+  body.position.y = height / 2 + 1
+  const head = new THREE.Mesh(new THREE.SphereGeometry(accent ? 3.2 : 2.7, 24, 16), material)
+  head.position.y = height + 3.2
+  for (const mesh of [base, body, head]) {
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    group.add(mesh)
+  }
+  group.position.set(x, 56, z)
+  scene.add(group)
+  return group
+}
+
 function addPlaceholderChessScene() {
-  const wood = mat(0x7b4b28)
-  const darkWood = mat(0x3f2415)
-  const white = mat(0xf2eed8)
-  const black = mat(0x22242a)
-  const boardLight = mat(0xd8b46a)
-  const boardDark = mat(0x53351f)
+  const wood = mat(0xb86f35, 0.58)
+  const darkWood = mat(0x633517, 0.68)
+  const white = mat(0xfff6da, 0.36)
+  const black = mat(0x14181f, 0.42)
+  const gold = mat(0xffcf5d, 0.32, 0.08)
+  const boardLight = mat(0xf0d18a, 0.48)
+  const boardDark = mat(0x704326, 0.56)
 
-  box('table-top', [150, 8, 120], [0, 43, 0], wood)
-  for (const x of [-62, 62]) for (const z of [-47, 47]) cyl('table-leg', 4, 84, [x, 0, z], darkWood)
-  box('chair-seat', [42, 6, 38], [0, 25, -105], wood)
-  box('chair-back', [42, 48, 6], [0, 52, -124], wood)
-  for (const x of [-16, 16]) for (const z of [-118, -92]) cyl('chair-leg', 2.5, 50, [x, 0, z], darkWood)
+  box('large-wood-table-top', [168, 10, 128], [0, 42, 0], wood)
+  box('table-front-apron', [166, 9, 5], [0, 34, 63], darkWood)
+  box('table-side-apron', [5, 9, 126], [84, 34, 0], darkWood)
+  for (const x of [-68, 68]) for (const z of [-50, 50]) cyl('chunky-table-leg', 5.5, 84, [x, 0, z], darkWood)
 
+  const chairWood = mat(0xd4552d, 0.5)
+  const chairDark = mat(0x7a2516, 0.62)
+  box('visible-chair-seat', [70, 10, 58], [-10, 29, 108], chairWood)
+  box('visible-chair-back', [72, 78, 9], [-10, 71, 144], chairWood)
+  box('chair-top-rail', [78, 9, 9], [-10, 110, 144], chairDark)
+  box('chair-left-arm', [8, 8, 62], [-50, 54, 108], chairDark)
+  box('chair-right-arm', [8, 8, 62], [30, 54, 108], chairDark)
+  for (const x of [-42, 22]) for (const z of [88, 128]) cyl('visible-chair-leg', 4, 58, [x, 0, z], chairDark)
+
+  box('raised-chess-board-base', [104, 4, 104], [0, 50.8, 0], gold)
   const square = 12
   for (let f = 0; f < 8; f++) for (let r = 0; r < 8; r++) {
-    box('board-square', [square, 1.2, square], [(f - 3.5) * square, 50, (r - 3.5) * square], (f + r) % 2 ? boardDark : boardLight)
+    box('big-visible-board-square', [square, 1.5, square], [(f - 3.5) * square, 54, (r - 3.5) * square], (f + r) % 2 ? boardDark : boardLight)
   }
+
   const back = ['rook','knight','bishop','queen','king','bishop','knight','rook']
   for (const [side, zBack, zPawn, material] of [['white', -42, -30, white], ['black', 42, 30, black]]) {
     for (let i = 0; i < 8; i++) {
-      cyl(side + '-' + back[i], back[i] === 'king' ? 3.5 : 3, back[i] === 'king' ? 16 : 12, [(i - 3.5) * square, 58, zBack], material)
-      cyl(side + '-pawn', 2.3, 9, [(i - 3.5) * square, 56, zPawn], material)
+      const x = (i - 3.5) * square
+      const isRoyal = back[i] === 'king' || back[i] === 'queen'
+      addPiece(`${side}-${back[i]}`, x, zBack, material, isRoyal ? 13.5 : 10.5, isRoyal)
+      addPiece(`${side}-pawn`, x, zPawn, material, 7.5)
     }
   }
+
+  const spotlight = new THREE.SpotLight(0xfff0bf, 260, 230, Math.PI / 5, 0.35, 1.2)
+  spotlight.position.set(-30, 130, 55)
+  spotlight.target.position.set(0, 55, 0)
+  scene.add(spotlight)
+  scene.add(spotlight.target)
 }
 
 async function loadIfPresent(url, onLoad) {
