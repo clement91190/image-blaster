@@ -62,10 +62,26 @@ node .claude/scripts/cadbuildr/prototype-mcp.mjs chess-demo \
   --world "forest-chess-world"
 ```
 
-Use `--dry-run` to only create the workspace and `PROMPT.md` without calling the
-MCP server. The intended output is a static `site/` folder with a GitHub
-Pages-ready web scene that loads the image-blaster world and places CADBuildr
-chess/table/chair assets in it.
+Use `--dry-run` to only create/update the tracked demo workspace without calling the
+MCP server. The intended output is `cadbuildr-chess-world-workspace/site/`: a
+static GitHub Pages-ready web scene that loads the image-blaster world and
+places CADBuildr chess/table/chair assets in it. Preview it locally with:
+
+```sh
+python3 -m http.server 4173 --directory cadbuildr-chess-world-workspace/site
+```
+
+The bridge also has readiness and screenshot helpers for real verification:
+
+```sh
+node .claude/scripts/cadbuildr/prototype-mcp.mjs wait-ready --timeout-s 120
+node .claude/scripts/cadbuildr/prototype-mcp.mjs screenshot \
+  cadbuildr-chess-world-workspace/site/prototype-viewer.png \
+  --view iso --wait-for-paint
+```
+
+If `status`/`tools` work but these renderer commands time out, the MCP daemon is
+reachable but Prototype's signed-in renderer/workspace session is not mounted yet.
 
 ## Advanced
 

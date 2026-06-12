@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CADBuildr chess in forest-chess-world</title>
+  <style>
+    html, body, #app { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #08120c; color: #f4f1df; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+    .hud { position: fixed; left: 18px; top: 18px; max-width: 430px; padding: 14px 16px; border: 1px solid rgba(255,255,255,.18); border-radius: 16px; background: rgba(5, 12, 8, .68); backdrop-filter: blur(10px); box-shadow: 0 18px 60px rgba(0,0,0,.35); }
+    .hud h1 { margin: 0 0 6px; font-size: 18px; letter-spacing: .02em; }
+    .hud p { margin: 0; color: #cdd8c7; line-height: 1.35; font-size: 13px; }
+    .badge { display: inline-block; margin-top: 10px; padding: 4px 8px; border-radius: 999px; background: rgba(127, 209, 126, .16); color: #b6f2b2; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <aside class="hud">
+    <h1>CADBuildr chess world</h1>
+    <p>A CADBuildr chess set staged on a table inside an image-blaster / World Labs forest world.</p>
+    <span class="badge" id="asset-status">loading assets…</span>
+  </aside>
+  <script type="module" src="./viewer.js"></script>
+</body>
+</html>

@@ -8,6 +8,13 @@ input/*
 
 # CADBuildr generated workspaces
 cadbuildr-*-workspace/
+!cadbuildr-chess-world-workspace/
+!cadbuildr-chess-world-workspace/**
+cadbuildr-chess-world-workspace/site/assets/world/*
+!cadbuildr-chess-world-workspace/site/assets/world/.gitkeep
+cadbuildr-chess-world-workspace/site/assets/chess/**/*.glb
+!cadbuildr-chess-world-workspace/site/assets/chess/.gitkeep
+!cadbuildr-chess-world-workspace/site/assets/chess/pieces/.gitkeep
 
 # App build output
 node_modules/
