@@ -62,10 +62,19 @@ node .claude/scripts/cadbuildr/prototype-mcp.mjs chess-demo \
   --world "forest-chess-world"
 ```
 
-Use `--dry-run` to only create/update the tracked demo workspace without calling the
-MCP server. The intended output is `cadbuildr-chess-world-workspace/site/`: a
-static GitHub Pages-ready web scene that loads the image-blaster world and
-places CADBuildr chess/table/chair assets in it. Preview it locally with:
+When `WORLD_LABS_API_KEY` is present and `worlds/<world>/output/world/*-world.glb`
+does not already exist, `chess-demo` first calls image-blaster's World Labs
+Marble helper and then copies the latest generated collider mesh into
+`site/assets/world/forest-world.glb`. Use `--generate-world` to force the same
+pre-step explicitly, or `--regenerate-world` to request a fresh Marble world.
+If no API key is present, the command keeps the checked-in local fallback so the
+GitHub Pages scene remains previewable.
+
+Use `--dry-run` to only create/update the tracked demo workspace and sync world
+assets without calling the CADBuildr Prototype MCP server. The intended output
+is `cadbuildr-chess-world-workspace/site/`: a static GitHub Pages-ready web scene
+that loads the image-blaster world and places CADBuildr chess/table/chair assets
+in it. Preview it locally with:
 
 ```sh
 python3 -m http.server 4173 --directory cadbuildr-chess-world-workspace/site

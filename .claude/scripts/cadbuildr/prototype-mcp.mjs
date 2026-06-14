@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const DEFAULT_TIMEOUT_MS = 30_000
@@ -18,7 +19,7 @@ Usage:
   node .claude/scripts/cadbuildr/prototype-mcp.mjs run-python-file <path>
   node .claude/scripts/cadbuildr/prototype-mcp.mjs screenshot <out.png> [--view iso] [--wait-for-paint]
   node .claude/scripts/cadbuildr/prototype-mcp.mjs subagent <prompt-file-or-text> [--timeout-s N]
-  node .claude/scripts/cadbuildr/prototype-mcp.mjs chess-demo [--workspace <path>] [--world <slug>] [--dry-run]
+  node .claude/scripts/cadbuildr/prototype-mcp.mjs chess-demo [--workspace <path>] [--world <slug>] [--generate-world] [--regenerate-world] [--dry-run]
 
 Discovery:
   CADBUILDR_PROTOTYPE_MCP_URL=http://127.0.0.1:<port>/mcp
@@ -269,6 +270,76 @@ function optionValue(argv, flag, fallback) {
   return argv[index + 1] ?? fallback
 }
 
+function writeFileIfMissing(filePath, content) {
+  if (fs.existsSync(filePath)) return false
+  fs.writeFileSync(filePath, content)
+  return true
+}
+
+function latestWorldGlb(worldSlug) {
+  const worldDir = path.join(repoRoot(), 'worlds', worldSlug, 'output', 'world')
+  if (!fs.existsSync(worldDir)) return null
+  const candidates = fs.readdirSync(worldDir)
+    .map((name) => {
+      const match = /^(\d+)-world\.glb$/i.exec(name)
+      return match ? { index: Number(match[1]), path: path.join(worldDir, name) } : null
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.index - a.index)
+  return candidates[0]?.path ?? null
+}
+
+function runWorldLabsGeneration(worldSlug, { regenerate = false, requireKey = false } = {}) {
+  if (!process.env.WORLD_LABS_API_KEY) {
+    if (requireKey) throw new Error('WORLD_LABS_API_KEY is required for --generate-world/--regenerate-world.')
+    return { generated: false, reason: 'WORLD_LABS_API_KEY is not set' }
+  }
+
+  const prompt = [
+    'A magical mossy forest clearing designed as a photoreal World Labs Marble environment.',
+    'An empty cinematic woodland tabletop scene with soft shafts of light, ancient trees, ferns, stones, and enough open flat ground for a wooden chess table and chair.',
+    'No people, no chess pieces, no furniture in the generated world; leave the center clear for CADBuildr geometry to be added on top.',
+  ].join(' ')
+
+  const args = [
+    '.claude/scripts/world/generate-world.mjs',
+    '--world', worldSlug,
+    '--prompt', prompt,
+    '--poll-interval-ms', '10000',
+  ]
+  if (regenerate) args.push('--regenerate')
+
+  const result = spawnSync(process.execPath, args, {
+    cwd: repoRoot(),
+    stdio: 'inherit',
+    env: process.env,
+  })
+  if (result.status !== 0) {
+    throw new Error(`World Labs generation failed for ${worldSlug} (exit ${result.status ?? 'signal ' + result.signal}).`)
+  }
+  return { generated: true }
+}
+
+function syncWorldAssetIntoSite(workspacePath, worldSlug) {
+  const source = latestWorldGlb(worldSlug)
+  const destDir = path.join(workspacePath, 'site', 'assets', 'world')
+  fs.mkdirSync(destDir, { recursive: true })
+  if (!source) {
+    const fallback = path.join(destDir, 'forest-world.glb')
+    return {
+      copied: false,
+      source: null,
+      destination: fs.existsSync(fallback) ? fallback : null,
+      reason: `No image-blaster World Labs GLB found under worlds/${worldSlug}/output/world`,
+    }
+  }
+
+  const dest = path.join(destDir, 'forest-world.glb')
+  fs.copyFileSync(source, dest)
+  fs.writeFileSync(path.join(destDir, 'WORLD_ASSET_SOURCE.md'), `# Forest world asset\n\nCopied from image-blaster World Labs output.\n\n- World slug: ${worldSlug}\n- Source: ${path.relative(repoRoot(), source)}\n- Site asset: ${path.relative(repoRoot(), dest)}\n`)
+  return { copied: true, source, destination: dest }
+}
+
 async function createChessWorkspace(workspacePath, worldSlug) {
   fs.mkdirSync(workspacePath, { recursive: true })
   const prompt = `Use CADBuildr's chess-piece examples/library to create a small product-shot scene for GitHub Pages.
@@ -441,9 +512,9 @@ The checked-in page has procedural placeholders, so it is viewable before Protot
   fs.writeFileSync(path.join(workspacePath, 'cadbuildr_chess_scene.py'), starter)
   fs.mkdirSync(path.join(workspacePath, 'site', 'assets', 'world'), { recursive: true })
   fs.mkdirSync(path.join(workspacePath, 'site', 'assets', 'chess', 'pieces'), { recursive: true })
-  fs.writeFileSync(path.join(workspacePath, 'site', 'README.md'), siteReadme)
-  fs.writeFileSync(path.join(workspacePath, 'site', 'index.html'), siteHtml(worldSlug))
-  fs.writeFileSync(path.join(workspacePath, 'site', 'viewer.js'), siteViewerJs(worldSlug))
+  writeFileIfMissing(path.join(workspacePath, 'site', 'README.md'), siteReadme)
+  writeFileIfMissing(path.join(workspacePath, 'site', 'index.html'), siteHtml(worldSlug))
+  writeFileIfMissing(path.join(workspacePath, 'site', 'viewer.js'), siteViewerJs(worldSlug))
   return { workspacePath, promptPath: path.join(workspacePath, 'PROMPT.md') }
 }
 
@@ -636,8 +707,12 @@ async function main() {
   if (command === 'chess-demo' && argv.includes('--dry-run')) {
     const workspace = path.resolve(optionValue(argv, '--workspace', path.join(repoRoot(), 'cadbuildr-chess-world-workspace')))
     const world = optionValue(argv, '--world', 'forest-chess-world')
+    const requestedWorldGeneration = argv.includes('--generate-world') || argv.includes('--regenerate-world')
+    const shouldGenerateWorld = requestedWorldGeneration || (!latestWorldGlb(world) && process.env.WORLD_LABS_API_KEY)
+    const worldGeneration = shouldGenerateWorld ? runWorldLabsGeneration(world, { regenerate: argv.includes('--regenerate-world'), requireKey: requestedWorldGeneration }) : { generated: false, reason: latestWorldGlb(world) ? 'existing image-blaster world asset found' : 'WORLD_LABS_API_KEY is not set' }
     const created = await createChessWorkspace(workspace, world)
-    console.log(JSON.stringify({ dryRun: true, ...created }, null, 2))
+    const worldAsset = syncWorldAssetIntoSite(workspace, world)
+    console.log(JSON.stringify({ dryRun: true, ...created, worldGeneration, worldAsset }, null, 2))
     return
   }
 
@@ -714,8 +789,14 @@ async function main() {
   if (command === 'chess-demo') {
     const workspace = path.resolve(optionValue(argv, '--workspace', path.join(repoRoot(), 'cadbuildr-chess-world-workspace')))
     const world = optionValue(argv, '--world', 'forest-chess-world')
+    const requestedWorldGeneration = argv.includes('--generate-world') || argv.includes('--regenerate-world')
+    const shouldGenerateWorld = requestedWorldGeneration || (!latestWorldGlb(world) && process.env.WORLD_LABS_API_KEY)
+    const worldGeneration = shouldGenerateWorld ? runWorldLabsGeneration(world, { regenerate: argv.includes('--regenerate-world'), requireKey: requestedWorldGeneration }) : { generated: false, reason: latestWorldGlb(world) ? 'existing image-blaster world asset found' : 'WORLD_LABS_API_KEY is not set' }
     const created = await createChessWorkspace(workspace, world)
+    const worldAsset = syncWorldAssetIntoSite(workspace, world)
     console.error(`Created workspace: ${created.workspacePath}`)
+    console.error(`World asset: ${worldAsset.destination ?? worldAsset.reason}`)
+    if (worldGeneration.generated) console.error('Generated image-blaster World Labs world before opening Prototype.')
     console.error('Opening workspace in CADBuildr Prototype...')
     console.log(textFromToolResult(assertToolOk(await client.callTool('open_workspace', { path: created.workspacePath }, 70_000), 'open_workspace')))
     console.error('Prompting CADBuildr Prototype subagent...')
