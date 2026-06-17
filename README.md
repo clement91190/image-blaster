@@ -47,6 +47,17 @@ IMAGE-BLASTER uses a few generation models:
 - `--generate-type Normal|LowPoly|Geometry`: `Normal` creates a textured model, `LowPoly` applies polygon reduction, and `Geometry` creates a white geometry-only model. Defaults to `Normal`.
 - `--polygon-type triangle|quadrilateral`: polygon type for `LowPoly`. Defaults to `triangle`.
 
+### CADBuildr geometry (parametric, live — no baked GLB)
+
+Instead of image→mesh (Hunyuan), objects can be generated as **live parametric [CADBuildr](https://github.com/cadbuildr) Foundation geometry** — authored as Python, run in the browser via Pyodide, and meshed on the fly by `kernel-api`. Nothing is baked.
+
+Say **"blast it with the lib here: `<git url | local path | pypi spec>`"** and the 3D-object step uses that CADBuildr library's parts instead of Hunyuan. It is fully project-agnostic — nothing about any specific library is assumed; the lib comes from the conversation. You can also ask for the CADBuildr standard library or hand-authored parts directly. See the `image-blast-cadbuildr` skill.
+
+- A CAD object is stored as `worlds/<slug>/output/<id>/N-<id>.py` + `object.json` (`render: "cad"`); the viewer runs the Python and renders the mesh live (`app/src/modules/cad/`).
+- Tooling: `.claude/scripts/cadbuildr/cad-lib.mjs` (acquire a library → wheel + manifest), `cad-object.mjs` (validate + register a part), and `prototype-mcp.mjs` (validate geometry against the CADBuildr Prototype app).
+- The committed **`/tribute`** route renders a chess set on a table, live from CADBuildr Foundation. A standalone publishable site (splat world + live CAD) is demonstrated at [cadbuildr.github.io/chess](https://cadbuildr.github.io/chess/).
+- Live meshing needs a `kernel-api` endpoint at runtime (`VITE_KERNEL_API_BASE_URL`, plus a session token / keyId for the hosted endpoint).
+
 ### Examples
 
 - Video game level concepts? `IMAGE-BLAST` it.

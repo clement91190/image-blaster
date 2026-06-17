@@ -12,8 +12,19 @@ app/dist/
 app/node_modules/
 app/.vite/
 
+# CADBuildr libraries acquired by cad-lib.mjs (regenerated, not committed)
+.cadbuildr-libs/
+app/public/cad-libs/
+
 # Environment
 .env
 
 # OS
 .DS_Store
+
+# Local preview-tool config (machine-specific paths)
+.claude/launch.json
+
+# Python bytecode
+__pycache__/
+*.pyc

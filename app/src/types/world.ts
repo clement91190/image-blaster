@@ -46,6 +46,8 @@ export interface WorldObjectAsset {
   variantLabel?: string
   fileName?: string
   name: string
+  /** 'glb' (default): url is a .glb model. 'cad': url is a Foundation .py rendered live via Pyodide. */
+  render?: 'glb' | 'cad'
   url: string
   referenceImageUrl?: string
   thumbnailUrl?: string

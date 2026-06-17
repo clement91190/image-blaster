@@ -11,6 +11,8 @@ import { CharacterController, type CharacterControllerHandle } from '../modules/
 import { FlyController, type FlyControllerHandle } from '../modules/character/FlyController'
 import { ButterflyScene } from '../modules/butterfly/ButterflyScene'
 import { ObjectGrid } from '../modules/scene/ObjectGrid'
+import { CadObjects } from '../modules/cad/CadObjects'
+import { CadProvider } from '../modules/cad/CadProvider'
 import { PlacementEditorOverlay, PlacementEditorScene, usePlacementEditor } from '../modules/scene/PlacementEditor'
 import { OriginHelper } from '../modules/scene/OriginHelper'
 import { AudioManager } from '../modules/audio/AudioManager'
@@ -211,6 +213,9 @@ export function WorldViewer({
   const activeShadowCatcherColor = shadowCatcherColor(sceneShadowCatcherColor ?? DEFAULT_SHADOW_CATCHER_COLOR)
   const objectPlacements = sceneProject?.instances ?? placementEditor.instances
   const objectPhysicsAssets = sceneProject?.instances.length ? allObjectAssets : desiredObjectAssets
+  // GLB objects go through ObjectGrid (physics/grab); CAD objects render live via Pyodide.
+  const glbPhysicsAssets = objectPhysicsAssets.filter((asset) => asset.render !== 'cad')
+  const cadPhysicsAssets = objectPhysicsAssets.filter((asset) => asset.render === 'cad')
   const activeControllerMode = editing ? 'fly' : controllerMode
   const hoveredObjectAsset = hoveredObjectAssetId
     ? allObjectAssets.find((asset) => asset.assetId === hoveredObjectAssetId)
@@ -258,10 +263,15 @@ export function WorldViewer({
             {showObjects && !editing && (
               <Suspense fallback={null}>
                 <ObjectGrid
-                  objects={objectPhysicsAssets}
+                  objects={glbPhysicsAssets}
                   placements={objectPlacements}
                 />
               </Suspense>
+            )}
+            {showObjects && !editing && cadPhysicsAssets.length > 0 && (
+              <CadProvider>
+                <CadObjects objects={cadPhysicsAssets} placements={objectPlacements} />
+              </CadProvider>
             )}
             {showObjects && editing && (
               <Suspense fallback={null}>

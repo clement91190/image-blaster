@@ -11,6 +11,8 @@ import { isEditableTarget } from './utils/dom'
 import type { WorldEntry, WorldHoverPreview, WorldObjectAsset } from './types/world'
 import { TerminalWindowIcon } from '@phosphor-icons/react'
 
+const Tribute = lazy(() => import('./demos/Tribute').then((module) => ({ default: module.Tribute })))
+
 const LevaPanel = import.meta.env.DEV
   ? lazy(() => import('leva').then((module) => ({ default: module.Leva })))
   : null
@@ -19,6 +21,7 @@ const DebugPanel = import.meta.env.DEV
   : null
 
 export function App() {
+  const [tributeMatch] = useRoute('/tribute')
   const [worlds, setWorlds] = useState(loadWorlds)
   const [refreshingWorlds, setRefreshingWorlds] = useState(false)
   const refreshTimeoutRef = useRef<number | undefined>(undefined)
@@ -55,6 +58,14 @@ export function App() {
       import.meta.hot?.off('worlds-changed', refreshSoon)
     }
   }, [refreshWorlds])
+
+  if (tributeMatch) {
+    return (
+      <Suspense fallback={<div className="flex items-center justify-center h-screen text-white bg-black">loading tribute…</div>}>
+        <Tribute />
+      </Suspense>
+    )
+  }
 
   if (!worlds.length) {
     return (

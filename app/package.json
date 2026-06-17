@@ -11,6 +11,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@cadbuildr/cad-kernel-r3f": "^0.2.0",
+    "@cadbuildr/cad-pyodide-runtime": "^0.1.1",
+    "@cadbuildr/sdk-react": "^0.2.0",
     "@phosphor-icons/react": "^2.1.10",
     "@radix-ui/themes": "^3.3.0",
     "@react-three/drei": "^10.7.7",
@@ -20,6 +23,7 @@
     "@sparkjsdev/spark": "^2.0.0",
     "leva": "^0.10.1",
     "postprocessing": "^6.36.0",
+    "pyodide": "^0.29.3",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "tailwind-merge": "^3.5.0",
