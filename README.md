@@ -51,7 +51,7 @@ IMAGE-BLASTER uses a few generation models:
 
 Instead of image→mesh (Hunyuan), objects can be generated as **live parametric [CADBuildr](https://github.com/cadbuildr) Foundation geometry** — authored as Python, run in the browser via Pyodide, and meshed on the fly by `kernel-api`. Nothing is baked.
 
-Say **"blast it with the lib here: `<git url | local path | pypi spec>`"** and the 3D-object step uses that CADBuildr library's parts instead of Hunyuan. It is fully project-agnostic — nothing about any specific library is assumed; the lib comes from the conversation. You can also ask for the CADBuildr standard library or hand-authored parts directly. See the `image-blast-cadbuildr` skill.
+Say **"blast it with cadbuildr and this lib: `<git url | local path | pypi spec>`"** and the 3D-object step uses that CADBuildr library's parts instead of Hunyuan. Claude can also come up with the geometry too and  hand-authored parts directly. See the `image-blast-cadbuildr` skill.
 
 - A CAD object is stored as `worlds/<slug>/output/<id>/N-<id>.py` + `object.json` (`render: "cad"`); the viewer runs the Python and renders the mesh live (`app/src/modules/cad/`).
 - Tooling: `.claude/scripts/cadbuildr/cad-lib.mjs` (acquire a library → wheel + manifest), `cad-object.mjs` (validate + register a part), and `prototype-mcp.mjs` (validate geometry against the CADBuildr Prototype app).
