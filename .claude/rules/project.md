@@ -85,7 +85,7 @@ When doing an IMAGE-BLAST, it can be done in one-shot by following this order:
 4. Uncover/analyze the source image.
 5. Finish analysis, confirm objects, and write `object.json` per object. This is also the clean plate decision point: in one-shot mode, run `Agent(image-blast-plate)` and wait; otherwise ask whether to remove confirmed objects or anything else from the source image.
 6. Create a world with `Agent(image-blast-world)` from the newest source image, which may be the generated plate.
-7. Launch one 3D object agent per confirmed object to create 3D models
+7. Launch one 3D object agent per confirmed object to create 3D models. **Geometry source:** by default use `Agent(image-blast-3d)` (image→mesh via Hunyuan/Meshy). If the prompt asks to blast *with a CADBuildr library* — e.g. "blast it with the lib here `<git url | local path | pypi spec>`" — or otherwise wants exact parametric CAD geometry, use `/image-blast-cadbuildr` instead: it generates each object as live CADBuildr Foundation geometry (no baked GLB). The library is whatever the conversation provides; nothing about any specific library is assumed.
 8. Launch SFX agents for ambience and also for every object to create object-specific sounds.
 9. Report the final project state and the URLs to the user, you are done image-blasting!
 

@@ -146,6 +146,7 @@ function worldsPlugin(): Plugin {
   const worldsDir = path.resolve(__dirname, '../worlds')
   const RESERVED_OUTPUT_DIRS = new Set(['world', 'sfx'])
   const MODEL_EXTENSIONS = new Set(['.glb'])
+  const CAD_EXTENSIONS = new Set(['.py'])
   const AUDIO_EXTENSIONS = new Set(['.mp3', '.ogg', '.wav', '.m4a', '.opus'])
   const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.avif'])
   const PROJECT_VERSION = 1
@@ -205,13 +206,46 @@ function worldsPlugin(): Plugin {
         const images = indexedFiles(files, { extensions: IMAGE_EXTENSIONS })
         const objectJsonPath = path.join(objectDir, 'object.json')
         let displayName = entry.name
+        let objectRender: string | undefined
         if (fs.existsSync(objectJsonPath) && fs.statSync(objectJsonPath).isFile()) {
           try {
             const json = JSON.parse(fs.readFileSync(objectJsonPath, 'utf-8'))
             displayName = json.object?.name ?? json.name ?? displayName
+            objectRender = json.object?.render
           } catch {
             displayName = entry.name
           }
+        }
+
+        // CAD objects store only Foundation Python (render: "cad"); the viewer
+        // runs it live via Pyodide. The .py is the asset url — no GLB.
+        if (objectRender === 'cad') {
+          const sources = indexedFiles(files, { extensions: CAD_EXTENSIONS })
+          const source = latestIndexed(sources) ?? firstIndexed(sources)
+          if (!source) return []
+          const index = source.index
+          const thumbnail =
+            images.find((image) => image.name.includes('thumbnail')) ?? firstIndexed(images)
+          return [{
+            id: index === undefined ? entry.name : `${entry.name}-${index}`,
+            assetId: index === undefined ? `${slug}/${entry.name}` : `${slug}/${entry.name}/${index}`,
+            sourceWorldSlug: slug,
+            baseObjectId: entry.name,
+            ...(index === undefined ? {} : { index }),
+            variantLabel: versionLabel(source),
+            fileName: source.name,
+            name: displayName,
+            render: 'cad' as const,
+            url: worldsUrl(slug, path.join('output', entry.name, source.name)),
+            referenceImageUrl: thumbnail
+              ? worldsUrl(slug, path.join('output', entry.name, thumbnail.name))
+              : undefined,
+            thumbnailUrl: thumbnail
+              ? worldsUrl(slug, path.join('output', entry.name, thumbnail.name))
+              : undefined,
+            sfxUrls: readSfxUrls(slug, path.join('output', entry.name, 'sfx')),
+            complete: true,
+          }]
         }
 
         const thumbnailFor = (index?: number) => {
@@ -705,6 +739,7 @@ function worldsPlugin(): Plugin {
         '.m4a': 'audio/mp4',
         '.opus': 'audio/ogg',
         '.json': 'application/json',
+        '.py': 'text/x-python',
       }
       server.middlewares.use('/__worlds', (_req, res) => {
         res.setHeader('Cache-Control', 'no-store')
@@ -863,6 +898,9 @@ function worldsPlugin(): Plugin {
 }
 
 export default defineConfig({
+  // Load env (incl. VITE_*) from the repo root so there is a single .env file
+  // shared with the node generation scripts.
+  envDir: path.resolve(__dirname, '..'),
   plugins: [react(), worldsPlugin()],
   server: { fs: { allow: ['..'] } },
 })
